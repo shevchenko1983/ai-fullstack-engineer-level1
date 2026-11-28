@@ -35,13 +35,16 @@ export const getWeatherUseCase = {
       ) {
         condition = "дождь";
       }
+
       if ([71, 73, 75, 77, 85, 86].includes(weather.weatherCode))
         condition = "снег";
+
       if ([95, 96, 99].includes(weather.weatherCode)) condition = "гроза";
 
       const location = weather.country
         ? `${weather.city}, ${weather.country}`
         : weather.city;
+
       const text = [
         `Погода в ${location}: ${weather.temperature}°C, ${condition}.`,
         `Ощущается как ${weather.feelsLike}°C, ветер ${weather.windSpeed} км/ч.`,

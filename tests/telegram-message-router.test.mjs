@@ -84,7 +84,10 @@ test("/convert explains invalid command arguments", async (t) => {
   const response = await postUpdate(makeUpdate("/convert 100 USD"));
 
   assert.equal(response.status, 200);
-  assert.match(sentMessages[0].text, /Использование: \/convert 100 USD EUR/);
+  assert.match(
+    sentMessages[0].text,
+    /Использование: \/convert\s+Сумма должна быть больше нуля, коды валют — по 3 буквы\./,
+  );
 });
 
 test("/convert tells the user when the currency API is unavailable", async (t) => {
@@ -137,8 +140,14 @@ test("shows the command list for unknown commands", async (t) => {
   assert.equal(response.status, 200);
   assert.match(sentMessages[0].text, /Доступные команды/);
   assert.doesNotMatch(sentMessages[0].text, /\/start/);
-  assert.match(sentMessages[0].text, /\/convert 100 USD EUR — укажи сумму, исходную валюту и целевую валюту/);
-  assert.match(sentMessages[0].text, /\/weather London — укажи название города/);
+  assert.match(
+    sentMessages[0].text,
+    /\/convert — конвертация валюты: <сумма> <код_валюты_1> <код_валюты_2>\. Пример: \/convert 100 USD EUR/,
+  );
+  assert.match(
+    sentMessages[0].text,
+    /\/weather — чтобы узнать погоду, укажи название города \(не более 100 символов\)\./,
+  );
 });
 
 test("/convert gives a friendly reply when the network request fails", async (t) => {
@@ -180,7 +189,10 @@ test("/weather asks for a city when the argument is empty", async (t) => {
   const response = await postUpdate(makeUpdate("/weather"));
 
   assert.equal(response.status, 200);
-  assert.match(sentMessages[0].text, /Использование: \/weather London/);
+  assert.match(
+    sentMessages[0].text,
+    /Использование: \/weather\s+Укажи название города \(не более 100 символов\)\./,
+  );
 });
 
 test("/convert preserves entered precision for small amounts", async (t) => {

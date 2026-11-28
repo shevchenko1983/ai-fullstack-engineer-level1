@@ -27,6 +27,7 @@ export const telegramApiClient = {
 
   async setWebhook(tunnelUrl, secretToken) {
     const publicUrl = new URL(tunnelUrl);
+
     if (publicUrl.protocol !== "https:") {
       throw new Error("The Cloudflare tunnel URL must use HTTPS.");
     }

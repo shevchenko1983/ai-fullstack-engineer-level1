@@ -37,6 +37,7 @@ export const convertCurrencyUseCase = {
         maximumFractionDigits: 2,
         useGrouping: false,
       }).format(amount * rate);
+
       const enteredDecimals = amountText.split(/[.,]/)[1]?.length ?? 0;
       const formattedAmount = amount.toFixed(Math.max(2, enteredDecimals));
 

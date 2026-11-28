@@ -9,6 +9,7 @@ export const telegramMessageRouter = new Hono();
 telegramMessageRouter.post("/telegram/webhook", async (context) => {
   const expectedSecret = process.env.TELEGRAM_WEBHOOK_SECRET;
   const receivedSecret = context.req.header("x-telegram-bot-api-secret-token");
+
   if (!expectedSecret || receivedSecret !== expectedSecret) {
     return context.text("Unauthorized", 401);
   }

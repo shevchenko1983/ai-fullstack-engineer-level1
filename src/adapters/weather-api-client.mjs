@@ -6,9 +6,13 @@ export const weatherApiClient = {
       language: "en",
       format: "json",
     });
-    const searchResponse = await fetch(`https://geocoding-api.open-meteo.com/v1/search?${search}`, {
-      signal: AbortSignal.timeout(10_000),
-    });
+
+    const searchResponse = await fetch(
+      `https://geocoding-api.open-meteo.com/v1/search?${search}`,
+      {
+        signal: AbortSignal.timeout(10_000),
+      },
+    );
 
     if (!searchResponse.ok) {
       throw new Error("WEATHER_API_UNAVAILABLE");
@@ -16,6 +20,7 @@ export const weatherApiClient = {
 
     const searchResult = await searchResponse.json();
     const location = searchResult.results?.[0];
+
     if (!location) {
       return null;
     }
@@ -23,12 +28,17 @@ export const weatherApiClient = {
     const forecast = new URLSearchParams({
       latitude: String(location.latitude),
       longitude: String(location.longitude),
-      current: "temperature_2m,apparent_temperature,weather_code,wind_speed_10m",
+      current:
+        "temperature_2m,apparent_temperature,weather_code,wind_speed_10m",
       timezone: "auto",
     });
-    const weatherResponse = await fetch(`https://api.open-meteo.com/v1/forecast?${forecast}`, {
-      signal: AbortSignal.timeout(10_000),
-    });
+
+    const weatherResponse = await fetch(
+      `https://api.open-meteo.com/v1/forecast?${forecast}`,
+      {
+        signal: AbortSignal.timeout(10_000),
+      },
+    );
 
     if (!weatherResponse.ok) {
       throw new Error("WEATHER_API_UNAVAILABLE");

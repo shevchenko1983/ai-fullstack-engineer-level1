@@ -4,9 +4,13 @@ export const frankfurterApiClient = {
       base: baseCurrency,
       symbols: quoteCurrency,
     });
-    const response = await fetch(`https://api.frankfurter.dev/v1/latest?${query}`, {
-      signal: AbortSignal.timeout(10_000),
-    });
+
+    const response = await fetch(
+      `https://api.frankfurter.dev/v1/latest?${query}`,
+      {
+        signal: AbortSignal.timeout(10_000),
+      },
+    );
 
     if (response.status === 404) {
       throw new Error("CURRENCY_NOT_FOUND");
@@ -17,6 +21,7 @@ export const frankfurterApiClient = {
 
     const result = await response.json();
     const rate = result.rates?.[quoteCurrency];
+
     if (!Number.isFinite(rate)) {
       throw new Error("CURRENCY_NOT_FOUND");
     }
