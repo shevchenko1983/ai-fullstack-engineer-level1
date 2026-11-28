@@ -1,0 +1,206 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { telegramMessageRouter } from "../src/presentation/telegram-message-router.mjs";
+
+process.env.TELEGRAM_WEBHOOK_SECRET = "test-secret";
+
+const makeUpdate = (text) => ({
+  update_id: 1,
+  message: {
+    chat: { id: 42 },
+    text,
+  },
+});
+
+const postUpdate = (update, secret = "test-secret") => telegramMessageRouter.request(
+  "/telegram/webhook",
+  {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "x-telegram-bot-api-secret-token": secret,
+    },
+    body: JSON.stringify(update),
+  },
+);
+
+const telegramSuccess = () => Response.json({ ok: true, result: {} });
+
+const captureTelegramMessages = (t, respondToService) => {
+  const sentMessages = [];
+  t.mock.method(globalThis, "fetch", async (url, options = {}) => {
+    const requestUrl = String(url);
+    if (requestUrl.includes("api.telegram.org")) {
+      sentMessages.push(JSON.parse(options.body));
+      return telegramSuccess();
+    }
+    return respondToService(requestUrl);
+  });
+  return sentMessages;
+};
+
+test("rejects webhook requests with an invalid secret", async (t) => {
+  let fetchCalled = false;
+  t.mock.method(globalThis, "fetch", async () => {
+    fetchCalled = true;
+    return telegramSuccess();
+  });
+
+  const response = await postUpdate(makeUpdate("/start"), "wrong-secret");
+
+  assert.equal(response.status, 401);
+  assert.equal(fetchCalled, false);
+});
+
+test("/start greets the user and lists the supported commands", async (t) => {
+  const sentMessages = captureTelegramMessages(t, () => telegramSuccess());
+
+  const response = await postUpdate(makeUpdate("/start"));
+
+  assert.equal(response.status, 200);
+  assert.match(sentMessages[0].text, /Привет/);
+  assert.match(sentMessages[0].text, /\/convert/);
+  assert.match(sentMessages[0].text, /\/weather/);
+});
+
+test("/convert converts the amount using the Frankfurter rate", async (t) => {
+  const sentMessages = captureTelegramMessages(t, (url) => {
+    assert.match(url, /api\.frankfurter\.dev\/v1\/latest\?base=USD&symbols=EUR/);
+    return Response.json({ amount: 1, base: "USD", rates: { EUR: 0.92 } });
+  });
+
+  const response = await postUpdate(makeUpdate("/convert 100 USD EUR"));
+
+  assert.equal(response.status, 200);
+  assert.match(sentMessages[0].text, /100\.00 USD/);
+  assert.match(sentMessages[0].text, /92\.00 EUR/);
+});
+
+test("/convert explains invalid command arguments", async (t) => {
+  const sentMessages = captureTelegramMessages(t, () => {
+    assert.fail("currency API must not be called for invalid input");
+  });
+
+  const response = await postUpdate(makeUpdate("/convert 100 USD"));
+
+  assert.equal(response.status, 200);
+  assert.match(sentMessages[0].text, /Использование: \/convert 100 USD EUR/);
+});
+
+test("/convert tells the user when the currency API is unavailable", async (t) => {
+  const sentMessages = captureTelegramMessages(t, () => new Response("unavailable", { status: 503 }));
+
+  const response = await postUpdate(makeUpdate("/convert 100 USD EUR"));
+
+  assert.equal(response.status, 200);
+  assert.match(sentMessages[0].text, /временно недоступен/);
+});
+
+test("/weather responds with the current weather for the requested city", async (t) => {
+  const sentMessages = captureTelegramMessages(t, (url) => {
+    if (url.includes("geocoding-api.open-meteo.com")) {
+      assert.match(url, /name=London/);
+      return Response.json({ results: [{ name: "London", country: "United Kingdom", latitude: 51.5, longitude: -0.1 }] });
+    }
+    assert.match(url, /api\.open-meteo\.com\/v1\/forecast/);
+    return Response.json({
+      current: {
+        temperature_2m: 18.5,
+        apparent_temperature: 18,
+        weather_code: 0,
+        wind_speed_10m: 4.2,
+      },
+    });
+  });
+
+  const response = await postUpdate(makeUpdate("/weather London"));
+
+  assert.equal(response.status, 200);
+  assert.match(sentMessages[0].text, /London/);
+  assert.match(sentMessages[0].text, /18\.5/);
+});
+
+test("/weather tells the user when the weather API is unavailable", async (t) => {
+  const sentMessages = captureTelegramMessages(t, () => new Response("unavailable", { status: 503 }));
+
+  const response = await postUpdate(makeUpdate("/weather London"));
+
+  assert.equal(response.status, 200);
+  assert.match(sentMessages[0].text, /временно недоступен/);
+});
+
+test("shows the command list for unknown commands", async (t) => {
+  const sentMessages = captureTelegramMessages(t, () => telegramSuccess());
+
+  const response = await postUpdate(makeUpdate("/unknown"));
+
+  assert.equal(response.status, 200);
+  assert.match(sentMessages[0].text, /Доступные команды/);
+  assert.doesNotMatch(sentMessages[0].text, /\/start/);
+  assert.match(sentMessages[0].text, /\/convert 100 USD EUR — укажи сумму, исходную валюту и целевую валюту/);
+  assert.match(sentMessages[0].text, /\/weather London — укажи название города/);
+});
+
+test("/convert gives a friendly reply when the network request fails", async (t) => {
+  const sentMessages = captureTelegramMessages(t, async () => {
+    throw new TypeError("fetch failed");
+  });
+
+  const response = await postUpdate(makeUpdate("/convert 100 USD EUR"));
+
+  assert.equal(response.status, 200);
+  assert.match(sentMessages[0].text, /временно недоступен/);
+});
+
+test("/weather gives a friendly reply when the network request fails", async (t) => {
+  const sentMessages = captureTelegramMessages(t, async () => {
+    throw new TypeError("fetch failed");
+  });
+
+  const response = await postUpdate(makeUpdate("/weather London"));
+
+  assert.equal(response.status, 200);
+  assert.match(sentMessages[0].text, /временно недоступен/);
+});
+
+test("/weather explains when the city search returns no result", async (t) => {
+  const sentMessages = captureTelegramMessages(t, () => Response.json({ results: [] }));
+
+  const response = await postUpdate(makeUpdate("/weather Nowhere"));
+
+  assert.equal(response.status, 200);
+  assert.match(sentMessages[0].text, /Не нашёл такой город/);
+});
+
+test("/weather asks for a city when the argument is empty", async (t) => {
+  const sentMessages = captureTelegramMessages(t, () => {
+    assert.fail("weather API must not be called without a city");
+  });
+
+  const response = await postUpdate(makeUpdate("/weather"));
+
+  assert.equal(response.status, 200);
+  assert.match(sentMessages[0].text, /Использование: \/weather London/);
+});
+
+test("/convert preserves entered precision for small amounts", async (t) => {
+  const sentMessages = captureTelegramMessages(t, () => {
+    return Response.json({ amount: 1, base: "USD", rates: { EUR: 0.92 } });
+  });
+
+  const response = await postUpdate(makeUpdate("/convert 0.0001 USD EUR"));
+
+  assert.equal(response.status, 200);
+  assert.match(sentMessages[0].text, /0\.0001 USD = 0\.00 EUR/);
+});
+
+test("/convert rounds a half-cent up to the nearest cent", async (t) => {
+  const sentMessages = captureTelegramMessages(t, () => {
+    return Response.json({ amount: 1, base: "USD", rates: { EUR: 1.005 } });
+  });
+
+  const response = await postUpdate(makeUpdate("/convert 1 USD EUR"));
+
+  assert.equal(response.status, 200);
+  assert.match(sentMessages[0].text, /1\.00 USD = 1\.01 EUR/);
+});
