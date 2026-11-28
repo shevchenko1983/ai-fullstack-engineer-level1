@@ -148,6 +148,8 @@ test("shows the command list for unknown commands", async (t) => {
     sentMessages[0].text,
     /\/weather — чтобы узнать погоду, укажи название города \(не более 100 символов\)\./,
   );
+  assert.match(sentMessages[0].text, /\/joke \[категория\]/);
+  assert.match(sentMessages[0].text, /английском/);
 });
 
 test("/convert gives a friendly reply when the network request fails", async (t) => {
@@ -215,4 +217,79 @@ test("/convert rounds a half-cent up to the nearest cent", async (t) => {
 
   assert.equal(response.status, 200);
   assert.match(sentMessages[0].text, /1\.00 USD = 1\.01 EUR/);
+});
+
+test("/joke sends a single joke from the safe Any category", async (t) => {
+  const sentMessages = captureTelegramMessages(t, (url) => {
+    assert.match(url, /v2\.jokeapi\.dev\/joke\/Any\?safe-mode&lang=en$/);
+    return Response.json({ error: false, type: "single", joke: "A sample joke." });
+  });
+
+  const response = await postUpdate(makeUpdate("/joke"));
+
+  assert.equal(response.status, 200);
+  assert.equal(sentMessages[0].text, "A sample joke.");
+});
+
+test("/joke sends both parts of a category joke", async (t) => {
+  const sentMessages = captureTelegramMessages(t, (url) => {
+    assert.match(url, /v2\.jokeapi\.dev\/joke\/Programming\?safe-mode&lang=en$/);
+    return Response.json({
+      error: false,
+      type: "twopart",
+      setup: "Why do programmers prefer dark mode?",
+      delivery: "Because light attracts bugs.",
+    });
+  });
+
+  const response = await postUpdate(makeUpdate("/joke programming"));
+
+  assert.equal(response.status, 200);
+  assert.equal(
+    sentMessages[0].text,
+    "Why do programmers prefer dark mode?\n\nBecause light attracts bugs.",
+  );
+});
+
+test("/joke explains invalid categories without calling the joke API", async (t) => {
+  const sentMessages = captureTelegramMessages(t, () => {
+    assert.fail("joke API must not be called for an invalid category");
+  });
+
+  const response = await postUpdate(makeUpdate("/joke NotACategory"));
+
+  assert.equal(response.status, 200);
+  assert.match(sentMessages[0].text, /категория/i);
+  assert.match(sentMessages[0].text, /Programming/);
+});
+
+test("/joke handles an API error response", async (t) => {
+  const sentMessages = captureTelegramMessages(t, () => {
+    return Response.json({ error: true, message: "No joke found" });
+  });
+
+  const response = await postUpdate(makeUpdate("/joke"));
+
+  assert.equal(response.status, 200);
+  assert.match(sentMessages[0].text, /Не удалось получить шутку/);
+});
+
+test("/joke handles a non-2xx API response", async (t) => {
+  const sentMessages = captureTelegramMessages(t, () => new Response("unavailable", { status: 503 }));
+
+  const response = await postUpdate(makeUpdate("/joke"));
+
+  assert.equal(response.status, 200);
+  assert.match(sentMessages[0].text, /Не удалось получить шутку/);
+});
+
+test("/joke handles a network failure", async (t) => {
+  const sentMessages = captureTelegramMessages(t, async () => {
+    throw new TypeError("fetch failed");
+  });
+
+  const response = await postUpdate(makeUpdate("/joke"));
+
+  assert.equal(response.status, 200);
+  assert.match(sentMessages[0].text, /Не удалось получить шутку/);
 });
