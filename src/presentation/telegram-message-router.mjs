@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { convertCurrencyUseCase } from "../application/convert-currency-use-case.mjs";
+import { getJokeUseCase } from "../application/get-joke-use-case.mjs";
 import { getWeatherUseCase } from "../application/get-weather-use-case.mjs";
 import { showCommandsUseCase } from "../application/show-commands-use-case.mjs";
 import { startUseCase } from "../application/start-use-case.mjs";
@@ -39,6 +40,8 @@ telegramMessageRouter.post("/telegram/webhook", async (context) => {
       await convertCurrencyUseCase.execute(chatId, argumentsText);
     } else if (command.toLowerCase() === "weather") {
       await getWeatherUseCase.execute(chatId, argumentsText);
+    } else if (command.toLowerCase() === "joke") {
+      await getJokeUseCase.execute(chatId, argumentsText);
     } else {
       await showCommandsUseCase.execute(chatId);
     }

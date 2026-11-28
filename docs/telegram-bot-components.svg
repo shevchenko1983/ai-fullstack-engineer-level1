@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1520" height="1060" viewBox="0 0 1520 1060" role="img" aria-labelledby="title description">
+<svg xmlns="http://www.w3.org/2000/svg" width="1520" height="1120" viewBox="0 0 1520 1120" role="img" aria-labelledby="title description">
   <title id="title">C4 component diagram — Telegram bot</title>
-  <desc id="description">Telegram commands pass through Telegram Bot API and Cloudflare Tunnel to a local Hono webhook. The presentation router dispatches to application use cases, which call Telegram, Frankfurter, and Open-Meteo adapters.</desc>
+  <desc id="description">Telegram commands pass through Telegram Bot API and Cloudflare Tunnel to a local Hono webhook. The presentation router dispatches to application use cases, which call Telegram, Frankfurter, Open-Meteo, and JokeAPI adapters.</desc>
   <defs>
     <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto" markerUnits="strokeWidth">
       <path d="M0,0 L10,5 L0,10 z" fill="#52657a" />
@@ -34,9 +34,9 @@
     </style>
   </defs>
 
-  <rect width="1520" height="1060" fill="#ffffff" />
+  <rect width="1520" height="1120" fill="#ffffff" />
   <text x="60" y="55" class="title">C4 · Компоненты Telegram-бота</text>
-  <text x="60" y="82" class="subtitle">Локальный Node.js-сервер · Hono · три слоя с направлением зависимостей presentation → application → adapters</text>
+  <text x="60" y="82" class="subtitle">Node.js entry point: index.mjs → @hono/node-server.serve(router.fetch) · presentation → application → adapters</text>
 
   <!-- External actors and systems -->
   <rect x="75" y="135" width="220" height="92" class="person" />
@@ -61,12 +61,20 @@
   <rect x="100" y="285" width="465" height="34" fill="#ffffff" />
   <text x="110" y="309" class="boundary-title">Telegram bot backend · Node.js + Hono</text>
 
-  <!-- Presentation -->
+  <!-- Entry point and presentation -->
   <rect x="115" y="345" width="1010" height="120" rx="12" class="layer" />
-  <text x="135" y="371" class="layer-title">PRESENTATION</text>
-  <rect x="270" y="385" width="710" height="58" class="component" />
-  <text x="295" y="410" class="component-title">Telegram message router</text>
-  <text x="295" y="430" class="component-tech">Hono · POST /telegram/webhook · проверка secret token</text>
+  <text x="135" y="371" class="layer-title">ENTRY POINT + PRESENTATION</text>
+
+  <rect x="140" y="385" width="330" height="58" class="component" />
+  <text x="158" y="407" class="component-title">index.mjs</text>
+  <text x="158" y="425" class="component-tech">@hono/node-server · serve(router.fetch)</text>
+  <text x="158" y="440" class="component-desc">На старте вызывает setWebhook</text>
+
+  <rect x="550" y="385" width="550" height="58" class="component" />
+  <text x="570" y="410" class="component-title">Telegram message router</text>
+  <text x="570" y="430" class="component-tech">Hono · POST /telegram/webhook · проверка secret token</text>
+  <path d="M470 414 H550" class="rel" />
+  <text x="474" y="402" class="label">HTTP handler</text>
 
   <!-- Application -->
   <rect x="115" y="490" width="1010" height="270" rx="12" class="layer" />
@@ -88,21 +96,29 @@
   <text x="876" y="568" class="component-title">getWeatherUseCase</text>
   <text x="876" y="592" class="component-desc">Погода по названию города</text>
 
+  <rect x="860" y="650" width="220" height="78" class="component" />
+  <text x="876" y="676" class="component-title">getJokeUseCase</text>
+  <text x="876" y="700" class="component-desc">single / twopart · категории</text>
+
   <!-- Adapters -->
   <rect x="115" y="785" width="1010" height="175" rx="12" class="layer" />
   <text x="135" y="811" class="layer-title">ADAPTERS · FETCH</text>
 
-  <rect x="140" y="835" width="280" height="88" class="component" />
-  <text x="158" y="862" class="component-title">telegramApiClient</text>
-  <text x="158" y="885" class="component-desc">Отправка ответов и регистрация webhook</text>
+  <rect x="130" y="835" width="220" height="88" class="component" />
+  <text x="148" y="862" class="component-title">telegramApiClient</text>
+  <text x="148" y="885" class="component-desc">Ответы и webhook</text>
 
-  <rect x="475" y="835" width="280" height="88" class="component" />
-  <text x="493" y="862" class="component-title">frankfurterApiClient</text>
-  <text x="493" y="885" class="component-desc">Получение курса валют</text>
+  <rect x="380" y="835" width="220" height="88" class="component" />
+  <text x="398" y="862" class="component-title">frankfurterApiClient</text>
+  <text x="398" y="885" class="component-desc">Получение курса валют</text>
 
-  <rect x="810" y="835" width="280" height="88" class="component" />
-  <text x="828" y="862" class="component-title">weatherApiClient</text>
-  <text x="828" y="885" class="component-desc">Геокодирование и текущая погода</text>
+  <rect x="630" y="835" width="220" height="88" class="component" />
+  <text x="648" y="862" class="component-title">weatherApiClient</text>
+  <text x="648" y="885" class="component-desc">Геокодирование и погода</text>
+
+  <rect x="880" y="835" width="220" height="88" class="component" />
+  <text x="898" y="862" class="component-title">jokeApiClient</text>
+  <text x="898" y="885" class="component-desc">Безопасная шутка по категории</text>
 
   <!-- External services -->
   <rect x="1220" y="565" width="250" height="90" class="external" />
@@ -113,37 +129,51 @@
   <text x="1240" y="835" class="external-title">Open-Meteo APIs</text>
   <text x="1240" y="860" class="external-desc">Поиск города и погода</text>
 
+  <rect x="1220" y="965" width="250" height="90" class="external" />
+  <text x="1240" y="1000" class="external-title">JokeAPI v2</text>
+  <text x="1240" y="1025" class="external-desc">lang=en · safe-mode</text>
+
   <!-- Incoming webhook path -->
-  <path d="M950 227 V260 H1100 V414 H980" class="rel-blue" />
+  <path d="M950 227 V260 H1180 V414 H1100" class="rel-blue" />
   <text x="975" y="282" class="label-blue">HTTPS tunnel</text>
 
-  <!-- Presentation to use cases -->
-  <path d="M625 443 V470 H250 V542" class="rel" />
-  <path d="M625 470 H490 V542" class="rel" />
-  <path d="M625 470 H730 V542" class="rel" />
-  <path d="M625 470 H970 V542" class="rel" />
-  <text x="640" y="485" class="label">маршрутизация команд</text>
+  <!-- Router dispatches each command to its use case -->
+  <path d="M825 443 V475 H250 V542" class="rel" />
+  <path d="M825 475 H490 V542" class="rel" />
+  <path d="M825 475 H730 V542" class="rel" />
+  <path d="M825 475 H970 V542" class="rel" />
+  <path d="M825 475 H1120 V689 H1080" class="rel" />
+  <text x="155" y="487" class="label">/start</text>
+  <text x="395" y="487" class="label">неизвестная команда</text>
+  <text x="635" y="487" class="label">/convert</text>
+  <text x="875" y="487" class="label">/weather</text>
+  <text x="875" y="644" class="label">/joke</text>
+
+  <!-- Server startup registers the webhook through the Telegram adapter -->
+  <path d="M140 414 H100 V879 H130" class="rel-dashed" />
+  <text x="93" y="760" class="label" transform="rotate(-90 93 760)">index.mjs · setWebhook</text>
 
   <!-- Use case relationships -->
   <path d="M360 581 H380" class="rel-dashed" />
   <text x="351" y="638" class="label">список команд</text>
-  <path d="M250 620 V805 H280 V835" class="rel" />
-  <path d="M490 620 V755 H320 V835" class="rel" />
-  <path d="M730 620 V760 H615 V835" class="rel" />
-  <path d="M970 620 V835" class="rel" />
-  <text x="292" y="780" class="label">ответы пользователю</text>
-  <text x="582" y="780" class="label">курс</text>
-  <text x="934" y="780" class="label">погода</text>
+  <path d="M250 620 V805 H240 V835" class="rel" />
+  <path d="M490 620 V755 H240 V835" class="rel" />
+  <path d="M730 620 V760 H490 V835" class="rel" />
+  <path d="M970 620 V760 H740 V835" class="rel" />
+  <path d="M970 728 V775 H240 V835" class="rel" />
+  <path d="M990 728 V835" class="rel" />
 
   <!-- Adapter to external service relationships -->
-  <path d="M755 879 H1220" class="rel" />
-  <text x="920" y="866" class="label">GET rate</text>
-  <path d="M1090 900 H1168 V845 H1220" class="rel" />
-  <text x="1100" y="922" class="label">GET geocoding / forecast</text>
+  <path d="M600 850 H1145 V610 H1220" class="rel" />
+  <text x="920" y="840" class="label">GET rate</text>
+  <path d="M850 879 H1168 V845 H1220" class="rel" />
+  <text x="930" y="866" class="label">GET geocoding, then forecast</text>
+  <path d="M1100 900 H1180 V1010 H1220" class="rel" />
+  <text x="1104" y="920" class="label">GET safe-mode joke</text>
 
   <!-- Telegram outbound path routed outside the backend boundary -->
-  <path d="M140 879 H48 V245 H540 V227" class="rel-blue" />
+  <path d="M130 879 H48 V245 H540 V227" class="rel-blue" />
   <text x="65" y="735" class="label-blue" transform="rotate(-90 65 735)">sendMessage / setWebhook · HTTPS</text>
 
-  <text x="80" y="1030" class="subtitle">Данные не сохраняются. Внешние API недоступны → use case отправляет пользователю понятное сообщение об ошибке.</text>
+  <text x="80" y="1090" class="subtitle">Данные не сохраняются. Внешние API недоступны → use case отправляет пользователю понятное сообщение об ошибке.</text>
 </svg>
