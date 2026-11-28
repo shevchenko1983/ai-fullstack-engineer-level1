@@ -30,3 +30,18 @@ test("setWebhook rejects non-HTTPS tunnel addresses", async (t) => {
   );
   assert.equal(fetchCalled, false);
 });
+
+test("sendPhoto submits the photo URL to Telegram's sendPhoto method", async (t) => {
+  let request;
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    request = { url: String(url), payload: JSON.parse(options.body) };
+    return Response.json({ ok: true, result: {} });
+  });
+
+  await telegramApiClient.sendPhoto(42, "https://images.dog.ceo/dogs/sample.jpg");
+
+  assert.match(request.url, /api\.telegram\.org\/bottest-token\/sendPhoto$/);
+  assert.equal(request.payload.chat_id, 42);
+  assert.equal(request.payload.photo, "https://images.dog.ceo/dogs/sample.jpg");
+  assert.equal("text" in request.payload, false);
+});

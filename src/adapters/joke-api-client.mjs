@@ -2,8 +2,6 @@ export const jokeApiClient = {
   async getJoke(category) {
     const url = `https://v2.jokeapi.dev/joke/${encodeURIComponent(category)}?safe-mode&lang=en`;
 
-    console.log({ category, url });
-
     const response = await fetch(url, {
       signal: AbortSignal.timeout(10_000),
     });

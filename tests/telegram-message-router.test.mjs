@@ -39,6 +39,22 @@ const captureTelegramMessages = (t, respondToService) => {
   return sentMessages;
 };
 
+const captureTelegramCalls = (t, respondToService) => {
+  const calls = [];
+  t.mock.method(globalThis, "fetch", async (url, options = {}) => {
+    const requestUrl = String(url);
+    if (requestUrl.includes("api.telegram.org")) {
+      calls.push({
+        method: new URL(requestUrl).pathname.split("/").at(-1),
+        payload: JSON.parse(options.body),
+      });
+      return telegramSuccess();
+    }
+    return respondToService(requestUrl);
+  });
+  return calls;
+};
+
 test("rejects webhook requests with an invalid secret", async (t) => {
   let fetchCalled = false;
   t.mock.method(globalThis, "fetch", async () => {
@@ -150,6 +166,7 @@ test("shows the command list for unknown commands", async (t) => {
   );
   assert.match(sentMessages[0].text, /\/joke \[категория\]/);
   assert.match(sentMessages[0].text, /английском/);
+  assert.match(sentMessages[0].text, /\/dog — случайное фото собаки/);
 });
 
 test("/convert gives a friendly reply when the network request fails", async (t) => {
@@ -292,4 +309,56 @@ test("/joke handles a network failure", async (t) => {
 
   assert.equal(response.status, 200);
   assert.match(sentMessages[0].text, /Не удалось получить шутку/);
+});
+
+test("/dog sends the image through Telegram sendPhoto, not as a text link", async (t) => {
+  const imageUrl = "https://images.dog.ceo/breeds/retriever/golden/n02099601_100.jpg";
+  const calls = captureTelegramCalls(t, (url) => {
+    assert.equal(url, "https://dog.ceo/api/breeds/image/random");
+    return Response.json({ message: imageUrl, status: "success" });
+  });
+
+  const response = await postUpdate(makeUpdate("/dog"));
+
+  assert.equal(response.status, 200);
+  assert.equal(calls[0].method, "sendPhoto");
+  assert.equal(calls[0].payload.chat_id, 42);
+  assert.equal(calls[0].payload.photo, imageUrl);
+  assert.equal("text" in calls[0].payload, false);
+});
+
+test("/dog explains an API error response", async (t) => {
+  const calls = captureTelegramCalls(t, () => {
+    return Response.json({ message: "No dogs found", status: "error" });
+  });
+
+  const response = await postUpdate(makeUpdate("/dog"));
+
+  assert.equal(response.status, 200);
+  assert.equal(calls[0].method, "sendMessage");
+  assert.match(calls[0].payload.text, /Не удалось получить фото собаки/);
+});
+
+test("/dog explains a network failure", async (t) => {
+  const calls = captureTelegramCalls(t, async () => {
+    throw new TypeError("fetch failed");
+  });
+
+  const response = await postUpdate(makeUpdate("/dog"));
+
+  assert.equal(response.status, 200);
+  assert.equal(calls[0].method, "sendMessage");
+  assert.match(calls[0].payload.text, /Не удалось получить фото собаки/);
+});
+
+test("/dog rejects unsupported arguments without calling Dog CEO", async (t) => {
+  const calls = captureTelegramCalls(t, () => {
+    assert.fail("Dog CEO must not be called with extra arguments");
+  });
+
+  const response = await postUpdate(makeUpdate("/dog collie"));
+
+  assert.equal(response.status, 200);
+  assert.equal(calls[0].method, "sendMessage");
+  assert.match(calls[0].payload.text, /Использование: \/dog/);
 });
