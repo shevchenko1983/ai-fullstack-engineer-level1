@@ -29,15 +29,8 @@ export const telegramApiClient = {
     return this.request("sendPhoto", { chat_id: chatId, photo: photoUrl });
   },
 
-  async setWebhook(tunnelUrl, secretToken) {
-    const publicUrl = new URL(tunnelUrl);
-
-    if (publicUrl.protocol !== "https:") {
-      throw new Error("The Cloudflare tunnel URL must use HTTPS.");
-    }
-    if (!secretToken) {
-      throw new Error("TELEGRAM_WEBHOOK_SECRET is required.");
-    }
+  async setWebhook(webHookUrl) {
+    const publicUrl = new URL(webHookUrl);
 
     publicUrl.pathname = "/telegram/webhook";
     publicUrl.search = "";
@@ -45,7 +38,7 @@ export const telegramApiClient = {
 
     return this.request("setWebhook", {
       url: publicUrl.toString(),
-      secret_token: secretToken,
+      secret_token: process.env.TELEGRAM_WEBHOOK_SECRET,
       allowed_updates: ["message"],
     });
   },
