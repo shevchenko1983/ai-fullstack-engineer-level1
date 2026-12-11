@@ -9,10 +9,7 @@ serve({ fetch: telegramMessageRouter.fetch, port }, (serverInfo) => {
     `Telegram webhook server listening on http://localhost:${serverInfo.port}`,
   );
 
-  const CLOUDFLARE_TUNNEL_URL =
-    "https://excellence-wesley-pepper-betting.trycloudflare.com";
-
-  const webhookUrl = `${CLOUDFLARE_TUNNEL_URL}/telegram-webhook/${process.env.TELEGRAM_WEBHOOK_SECRET}`;
+  const webhookUrl = `${process.env.PUBLIC_URL}/telegram-webhook/${process.env.TELEGRAM_WEBHOOK_SECRET}`;
 
   if (!process.env.TELEGRAM_WEBHOOK_SECRET) {
     console.error(
