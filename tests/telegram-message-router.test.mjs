@@ -1,8 +1,13 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
-import { telegramMessageRouter } from "../src/presentation/telegram-message-router.mjs";
+import { after, test } from "node:test";
+import { config } from "../src/config.mjs";
 
-process.env.TELEGRAM_WEBHOOK_SECRET = "test-secret";
+const originalWebhookSecret = config.TELEGRAM_WEBHOOK_SECRET;
+config.TELEGRAM_WEBHOOK_SECRET = "test-secret";
+after(() => {
+  config.TELEGRAM_WEBHOOK_SECRET = originalWebhookSecret;
+});
+const { telegramMessageRouter } = await import("../src/presentation/telegram-message-router.mjs");
 
 const makeUpdate = (text) => ({
   update_id: 1,

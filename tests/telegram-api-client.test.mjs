@@ -1,8 +1,16 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
-import { telegramApiClient } from "../src/adapters/telegram-api-client.mjs";
+import { after, test } from "node:test";
+import { config } from "../src/config.mjs";
 
-process.env.TELEGRAM_BOT_TOKEN = "test-token";
+const originalBotToken = config.TELEGRAM_BOT_TOKEN;
+const originalWebhookSecret = config.TELEGRAM_WEBHOOK_SECRET;
+config.TELEGRAM_BOT_TOKEN = "test-token";
+config.TELEGRAM_WEBHOOK_SECRET = "test-secret";
+after(() => {
+  config.TELEGRAM_BOT_TOKEN = originalBotToken;
+  config.TELEGRAM_WEBHOOK_SECRET = originalWebhookSecret;
+});
+const { telegramApiClient } = await import("../src/adapters/telegram-api-client.mjs");
 
 test("setWebhook appends the bot webhook path to the tunnel URL", async (t) => {
   let request;
