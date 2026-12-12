@@ -17,14 +17,16 @@ Telegram присылает `TELEGRAM_WEBHOOK_SECRET` в заголовке ка
 npm run tunnel
 ```
 
-2. Скопируй выданный HTTPS URL `trycloudflare.com` в `CLOUDFLARE_TUNNEL_URL` внутри `.env`.
-3. Во втором терминале запусти сервер:
+2. Для локальной разработки в `.env` установи `NODE_ENV=development`. В этом режиме приложение использует фиксированный URL `https://rarely-minutes-luxury-rosa.trycloudflare.com`; значение `PUBLIC_URL` игнорируется. Не подставляй в `PUBLIC_URL` случайный URL из другого Quick Tunnel — адрес вебхука должен совпадать с этим заданным URL.
+3. Во втором терминале запусти локальный сервер:
 
 ```sh
-npm start
+npm run dev
 ```
 
-Когда `serve` начнёт слушать порт, он автоматически зарегистрирует `https://<адрес-туннеля>/telegram/webhook` в Telegram. Папка `scripts` и отдельная команда регистрации больше не нужны. Если Quick Tunnel выдаст новый адрес, обнови `CLOUDFLARE_TUNNEL_URL` и перезапусти сервер. Исходящие запросы к Telegram Bot API и внешним API идут напрямую.
+Команда `dev` загружает переменные из локального `.env`; `NODE_ENV` выбирает источник `PUBLIC_URL`: в `development` (и если `NODE_ENV` не задан) используется фиксированный Cloudflare URL выше, а в `production` — значение `PUBLIC_URL` из окружения. Для production запускай `npm run prod`: команда не загружает `.env` и использует переменные окружения, предоставленные хостингом. В Render `NODE_ENV=production`, `PUBLIC_URL` задаётся через настройки окружения Render, сервер запускается командой `node index.mjs`.
+
+Когда `serve` начнёт слушать порт, он автоматически зарегистрирует `https://<адрес-туннеля>/telegram/webhook` в Telegram. Папка `scripts` и отдельная команда регистрации больше не нужны. Исходящие запросы к Telegram Bot API и внешним API идут напрямую.
 
 ## Команды
 
