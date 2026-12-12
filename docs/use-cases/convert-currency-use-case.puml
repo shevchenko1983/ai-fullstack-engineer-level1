@@ -1,0 +1,34 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/v2.12.0/C4_Dynamic.puml
+
+title convertCurrencyUseCase
+Person(user, "Пользователь Telegram")
+System_Ext(telegramApi, "Telegram Bot API")
+System_Ext(frankfurter, "Frankfurter")
+
+Container_Boundary(botApplication, "Bot application (Node.js service)") {
+    Component(router, "telegramMessageRouter", "Webhook роутер")
+    Component(useCase, "convertCurrencyUseCase", "Валидирует сумму и коды валют, выполняет конвертацию")
+    Component(telegramAdapter, "telegramApiClient", "Отправляет сообщения Telegram")
+    Component(fxAdapter, "frankfurterApiClient", "Получает курс валют")
+}
+
+Rel_D(user, router, "POST /telegram/webhook, команда /convert")
+Rel_D(router, useCase, "execute(chatId, argumentsText)")
+Rel_D(useCase, telegramAdapter, "Невалидная сумма/коды → текст с правилами; внешний запрос пропущен")
+Rel_D(useCase, telegramAdapter, "Одинаковые валюты → курс 1; запрос Frankfurter пропущен")
+Rel_D(useCase, fxAdapter, "Разные валюты → запрос курса")
+Rel_D(fxAdapter, frankfurter, "GET latest?base=…&symbols=…")
+Rel_D(frankfurter, fxAdapter, "Успех: курс")
+Rel_D(frankfurter, fxAdapter, "404/некорректный курс → CURRENCY_NOT_FOUND; HTTP/сеть → недоступность")
+Rel_D(fxAdapter, useCase, "Курс или исключение")
+Rel_D(useCase, telegramAdapter, "Невалидный ввод → подсказка; успешный курс/курс 1 → сумма; ошибка курса → сообщение о валюте или недоступности")
+Rel_D(telegramAdapter, telegramApi, "sendMessage с ответом")
+Rel_D(telegramApi, telegramAdapter, "Успех: сообщение отправлено")
+Rel_D(telegramApi, telegramAdapter, "Ошибка HTTP/API/сети: исключение наружу")
+Rel_D(telegramAdapter, useCase, "Результат отправки или исключение")
+Rel_D(useCase, router, "Исключение отправки не перехватывается")
+Rel_D(router, user, "Обработка успешна → HTTP 200")
+Rel_D(router, user, "Ошибка отправки → HTTP 502")
+
+@enduml

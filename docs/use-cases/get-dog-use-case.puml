@@ -1,0 +1,35 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/v2.12.0/C4_Dynamic.puml
+
+title getDogUseCase
+Person(user, "Пользователь Telegram")
+System_Ext(dogCeo, "Dog CEO API")
+System_Ext(telegramApi, "Telegram Bot API")
+
+Container_Boundary(botApplication, "Bot application (Node.js service)") {
+    Component(router, "telegramMessageRouter", "Webhook роутер")
+    Component(useCase, "getDogUseCase", "Получает случайное фото собаки")
+    Component(dogAdapter, "dogApiClient", "Запрашивает и проверяет URL изображения")
+    Component(telegramAdapter, "telegramApiClient", "Отправляет фото или текст")
+}
+
+Rel_D(user, router, "POST /telegram/webhook, команда /dog")
+Rel_D(router, useCase, "execute(chatId, argumentsText)")
+Rel_D(useCase, telegramAdapter, "Есть лишние аргументы → текст использования; Dog CEO пропущен")
+Rel_D(useCase, dogAdapter, "Аргументов нет → запрос фото")
+Rel_D(dogAdapter, dogCeo, "GET /api/breeds/image/random")
+Rel_D(dogCeo, dogAdapter, "Успех: URL изображения")
+Rel_D(dogCeo, dogAdapter, "HTTP/сеть/API-ошибка или невалидный/не-HTTPS URL")
+Rel_D(dogAdapter, useCase, "URL или исключение")
+Rel_D(useCase, telegramAdapter, "Исключение Dog CEO перехвачено → текстовый fallback")
+Rel_D(useCase, telegramAdapter, "URL получен → sendPhoto")
+Rel_D(telegramAdapter, telegramApi, "sendMessage (аргументы/fallback)")
+Rel_D(telegramAdapter, telegramApi, "sendPhoto (валидный URL)")
+Rel_D(telegramApi, telegramAdapter, "Успех: фото или текст отправлены")
+Rel_D(telegramApi, telegramAdapter, "Ошибка HTTP/API/сети: исключение")
+Rel_D(telegramAdapter, useCase, "Результат или исключение отправки")
+Rel_D(useCase, router, "Ошибка Telegram не перехватывается")
+Rel_D(router, user, "Обработка успешна → HTTP 200")
+Rel_D(router, user, "Ошибка Telegram → HTTP 502")
+
+@enduml
