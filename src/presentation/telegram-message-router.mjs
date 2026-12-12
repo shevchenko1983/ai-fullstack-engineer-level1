@@ -9,6 +9,8 @@ import { startUseCase } from "../application/start-use-case.mjs";
 
 export const telegramMessageRouter = new Hono();
 
+telegramMessageRouter.get("/health", (context) => context.json({ status: "ok" }));
+
 telegramMessageRouter.post("/telegram/webhook", async (context) => {
   const expectedSecret = config.TELEGRAM_WEBHOOK_SECRET;
   const receivedSecret = context.req.header("x-telegram-bot-api-secret-token");

@@ -31,6 +31,20 @@ const postUpdate = (update, secret = "test-secret") => telegramMessageRouter.req
 
 const telegramSuccess = () => Response.json({ ok: true, result: {} });
 
+test("GET /health returns a healthy response without secrets or external calls", async (t) => {
+  let fetchCalled = false;
+  t.mock.method(globalThis, "fetch", async () => {
+    fetchCalled = true;
+    return telegramSuccess();
+  });
+
+  const response = await telegramMessageRouter.request("/health", { method: "GET" });
+
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { status: "ok" });
+  assert.equal(fetchCalled, false);
+});
+
 const captureTelegramMessages = (t, respondToService) => {
   const sentMessages = [];
   t.mock.method(globalThis, "fetch", async (url, options = {}) => {
