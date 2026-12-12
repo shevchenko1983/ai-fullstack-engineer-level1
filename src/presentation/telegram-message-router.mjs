@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { config } from "../config.mjs";
 import { convertCurrencyUseCase } from "../application/convert-currency-use-case.mjs";
 import { getDogUseCase } from "../application/get-dog-use-case.mjs";
 import { getJokeUseCase } from "../application/get-joke-use-case.mjs";
@@ -8,8 +9,10 @@ import { startUseCase } from "../application/start-use-case.mjs";
 
 export const telegramMessageRouter = new Hono();
 
+telegramMessageRouter.get("/health", (context) => context.json({ status: "ok" }));
+
 telegramMessageRouter.post("/telegram/webhook", async (context) => {
-  const expectedSecret = process.env.TELEGRAM_WEBHOOK_SECRET;
+  const expectedSecret = config.TELEGRAM_WEBHOOK_SECRET;
   const receivedSecret = context.req.header("x-telegram-bot-api-secret-token");
 
   if (!expectedSecret || receivedSecret !== expectedSecret) {

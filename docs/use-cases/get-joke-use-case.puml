@@ -1,0 +1,35 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/v2.12.0/C4_Dynamic.puml
+
+title getJokeUseCase
+Person(user, "Пользователь Telegram")
+System_Ext(jokeApi, "JokeAPI")
+System_Ext(telegramApi, "Telegram Bot API")
+
+Container_Boundary(botApplication, "Bot application (Node.js service)") {
+    Component(router, "telegramMessageRouter", "Webhook роутер")
+    Component(useCase, "getJokeUseCase", "Проверяет категорию и формирует текст шутки")
+    Component(jokeAdapter, "jokeApiClient", "Запрашивает шутку")
+    Component(telegramAdapter, "telegramApiClient", "Отправляет ответ")
+}
+
+Rel_D(user, router, "POST /telegram/webhook, команда /joke")
+Rel_D(router, useCase, "execute(chatId, argumentsText)")
+Rel_D(useCase, telegramAdapter, "Больше одной категории → текст использования; сеть пропущена")
+Rel_D(useCase, telegramAdapter, "Неизвестная категория → список категорий; сеть пропущена")
+Rel_D(useCase, jokeAdapter, "Категория допустима (или Any по умолчанию) → запрос шутки")
+Rel_D(jokeAdapter, jokeApi, "GET /joke/{category}?safe-mode&lang=en")
+Rel_D(jokeApi, jokeAdapter, "Успех: ответ API")
+Rel_D(jokeApi, jokeAdapter, "HTTP/сеть/API-отказ → исключение")
+Rel_D(jokeAdapter, useCase, "Результат или исключение")
+Rel_D(useCase, telegramAdapter, "Ошибка или некорректный формат ответа → текстовый fallback")
+Rel_D(useCase, telegramAdapter, "Валидная single/twopart шутка → текст шутки")
+Rel_D(telegramAdapter, telegramApi, "sendMessage (ответ проверки, fallback или шутка)")
+Rel_D(telegramApi, telegramAdapter, "Успех: сообщение отправлено")
+Rel_D(telegramApi, telegramAdapter, "Ошибка HTTP/API/сети: исключение")
+Rel_D(telegramAdapter, useCase, "Результат или исключение отправки")
+Rel_D(useCase, router, "Ошибка Telegram не перехватывается")
+Rel_D(router, user, "Обработка успешна → HTTP 200")
+Rel_D(router, user, "Ошибка Telegram → HTTP 502")
+
+@enduml

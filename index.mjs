@@ -1,17 +1,18 @@
 import { serve } from "@hono/node-server";
+import { config } from "./src/config.mjs";
 import { telegramApiClient } from "./src/adapters/telegram-api-client.mjs";
 import { telegramMessageRouter } from "./src/presentation/telegram-message-router.mjs";
 
-const port = Number(process.env.PORT ?? 3002);
+const port = Number(config.PORT);
 
 serve({ fetch: telegramMessageRouter.fetch, port }, (serverInfo) => {
   console.log(
     `Telegram webhook server listening on http://localhost:${serverInfo.port}`,
   );
 
-  const webhookUrl = `${process.env.PUBLIC_URL}/telegram-webhook/${process.env.TELEGRAM_WEBHOOK_SECRET}`;
+  const webhookUrl = `${config.PUBLIC_URL}/telegram-webhook/${config.TELEGRAM_WEBHOOK_SECRET}`;
 
-  if (!process.env.TELEGRAM_WEBHOOK_SECRET) {
+  if (!config.TELEGRAM_WEBHOOK_SECRET) {
     console.error(
       "Set TELEGRAM_WEBHOOK_SECRET in .env to register the webhook.",
     );

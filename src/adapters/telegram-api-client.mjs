@@ -1,7 +1,9 @@
+import { config } from "../config.mjs";
+
 export const telegramApiClient = {
   async request(method, payload) {
     const response = await fetch(
-      `https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}/${method}`,
+      `https://api.telegram.org/bot${config.TELEGRAM_BOT_TOKEN}/${method}`,
       {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -38,7 +40,7 @@ export const telegramApiClient = {
 
     return this.request("setWebhook", {
       url: publicUrl.toString(),
-      secret_token: process.env.TELEGRAM_WEBHOOK_SECRET,
+      secret_token: config.TELEGRAM_WEBHOOK_SECRET,
       allowed_updates: ["message"],
     });
   },

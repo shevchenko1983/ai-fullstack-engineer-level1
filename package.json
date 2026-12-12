@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "start": "node --env-file=.env index.mjs",
+    "prod": "node index.mjs",
     "test": "node --test",
     "tunnel": "cloudflared tunnel --url http://localhost:3002"
   },

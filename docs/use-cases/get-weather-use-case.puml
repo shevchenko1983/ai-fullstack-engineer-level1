@@ -1,0 +1,40 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/v2.12.0/C4_Dynamic.puml
+
+title getWeatherUseCase
+Person(user, "Пользователь Telegram")
+System_Ext(geocodingApi, "Open-Meteo Geocoding API")
+System_Ext(forecastApi, "Open-Meteo Forecast API")
+System_Ext(telegramApi, "Telegram Bot API")
+
+Container_Boundary(botApplication, "Bot application (Node.js service)") {
+    Component(router, "telegramMessageRouter", "Webhook роутер")
+    Component(useCase, "getWeatherUseCase", "Проверяет город и формирует погодный ответ")
+    Component(weatherAdapter, "weatherApiClient", "Геокодирует город, затем получает текущую погоду")
+    Component(telegramAdapter, "telegramApiClient", "Отправляет текст")
+}
+
+Rel_D(user, router, "POST /telegram/webhook, команда /weather")
+Rel_D(router, useCase, "execute(chatId, cityInput)")
+Rel_D(useCase, telegramAdapter, "Город пустой или длиннее 100 символов → подсказка; API пропущены")
+Rel_D(useCase, weatherAdapter, "Ввод валиден → поиск города")
+Rel_D(weatherAdapter, geocodingApi, "GET /v1/search?name=…&count=1")
+Rel_D(geocodingApi, weatherAdapter, "Успех: координаты города или пустой results")
+Rel_D(geocodingApi, weatherAdapter, "HTTP/сеть/ответ JSON с ошибкой → исключение")
+Rel_D(weatherAdapter, useCase, "Город не найден")
+Rel_D(weatherAdapter, forecastApi, "Город найден → GET /v1/forecast по координатам")
+Rel_D(forecastApi, weatherAdapter, "Успех: текущие погодные данные")
+Rel_D(forecastApi, weatherAdapter, "HTTP/сеть/нет current → исключение")
+Rel_D(weatherAdapter, useCase, "Погода или исключение")
+Rel_D(useCase, telegramAdapter, "Нет города → сообщение «не найден»")
+Rel_D(useCase, telegramAdapter, "Погода получена → форматированное сообщение")
+Rel_D(useCase, telegramAdapter, "Геокодирование/прогноз/данные завершились ошибкой → сообщение о недоступности")
+Rel_D(telegramAdapter, telegramApi, "sendMessage (ответ)")
+Rel_D(telegramApi, telegramAdapter, "Успех: сообщение отправлено")
+Rel_D(telegramApi, telegramAdapter, "Ошибка HTTP/API/сети: исключение")
+Rel_D(telegramAdapter, useCase, "Результат или исключение отправки")
+Rel_D(useCase, router, "Ошибка Telegram не перехватывается")
+Rel_D(router, user, "Обработка успешна → HTTP 200")
+Rel_D(router, user, "Ошибка Telegram → HTTP 502")
+
+@enduml

@@ -1,8 +1,13 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
-import { telegramMessageRouter } from "../src/presentation/telegram-message-router.mjs";
+import { after, test } from "node:test";
+import { config } from "../src/config.mjs";
 
-process.env.TELEGRAM_WEBHOOK_SECRET = "test-secret";
+const originalWebhookSecret = config.TELEGRAM_WEBHOOK_SECRET;
+config.TELEGRAM_WEBHOOK_SECRET = "test-secret";
+after(() => {
+  config.TELEGRAM_WEBHOOK_SECRET = originalWebhookSecret;
+});
+const { telegramMessageRouter } = await import("../src/presentation/telegram-message-router.mjs");
 
 const makeUpdate = (text) => ({
   update_id: 1,
@@ -25,6 +30,20 @@ const postUpdate = (update, secret = "test-secret") => telegramMessageRouter.req
 );
 
 const telegramSuccess = () => Response.json({ ok: true, result: {} });
+
+test("GET /health returns a healthy response without secrets or external calls", async (t) => {
+  let fetchCalled = false;
+  t.mock.method(globalThis, "fetch", async () => {
+    fetchCalled = true;
+    return telegramSuccess();
+  });
+
+  const response = await telegramMessageRouter.request("/health", { method: "GET" });
+
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { status: "ok" });
+  assert.equal(fetchCalled, false);
+});
 
 const captureTelegramMessages = (t, respondToService) => {
   const sentMessages = [];
