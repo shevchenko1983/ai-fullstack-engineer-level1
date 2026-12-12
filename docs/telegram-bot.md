@@ -21,10 +21,10 @@ npm run tunnel
 3. Во втором терминале запусти локальный сервер:
 
 ```sh
-npm run dev
+npm start
 ```
 
-Команда `dev` загружает переменные из локального `.env`; `NODE_ENV` выбирает источник `PUBLIC_URL`: в `development` (и если `NODE_ENV` не задан) используется фиксированный Cloudflare URL выше, а в `production` — значение `PUBLIC_URL` из окружения. Для production запускай `npm run prod`: команда не загружает `.env` и использует переменные окружения, предоставленные хостингом. В Render `NODE_ENV=production`, `PUBLIC_URL` задаётся через настройки окружения Render, сервер запускается командой `node index.mjs`.
+Команда `npm start` загружает переменные из локального `.env`; `NODE_ENV` выбирает источник `PUBLIC_URL`: в `development` (и если `NODE_ENV` не задан) используется фиксированный Cloudflare URL выше, а в `production` — значение `PUBLIC_URL` из окружения. Для production запускай `npm run prod`: команда не загружает `.env` и использует переменные окружения, предоставленные хостингом. В Render `NODE_ENV=production`, `PUBLIC_URL` задаётся через настройки окружения Render, сервер запускается командой `node index.mjs`.
 
 Когда `serve` начнёт слушать порт, он автоматически зарегистрирует `https://<адрес-туннеля>/telegram/webhook` в Telegram. Папка `scripts` и отдельная команда регистрации больше не нужны. Исходящие запросы к Telegram Bot API и внешним API идут напрямую.
 
