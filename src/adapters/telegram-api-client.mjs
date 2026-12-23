@@ -33,6 +33,9 @@ export const telegramApiClient = {
 
   async setWebhook(webHookUrl) {
     const publicUrl = new URL(webHookUrl);
+    if (publicUrl.protocol !== "https:") {
+      throw new Error("Webhook URL must use HTTPS");
+    }
 
     publicUrl.pathname = "/telegram/webhook";
     publicUrl.search = "";

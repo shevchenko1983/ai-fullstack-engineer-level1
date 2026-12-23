@@ -13,7 +13,7 @@ process.env.PUBLIC_URL = "https://example.test";
 process.env.TELEGRAM_BOT_TOKEN = "snapshot-token";
 process.env.TELEGRAM_WEBHOOK_SECRET = "snapshot-secret";
 
-const { config } = await import("../src/config.mjs");
+const { config, validateConfig } = await import("../src/config.mjs");
 
 process.env.PORT = "4200";
 process.env.PUBLIC_URL = "https://changed.test";
@@ -49,20 +49,21 @@ function loadPublicUrl(env) {
   return output.trim();
 }
 
-test("development config uses the fixed Cloudflare URL", () => {
+test("development config uses the current Quick Tunnel URL from PUBLIC_URL", () => {
   assert.equal(
-    loadPublicUrl({ NODE_ENV: "development", PUBLIC_URL: "https://different.test" }),
-    "https://rarely-minutes-luxury-rosa.trycloudflare.com",
+    loadPublicUrl({ NODE_ENV: "development", PUBLIC_URL: "https://current-tunnel.trycloudflare.com" }),
+    "https://current-tunnel.trycloudflare.com",
   );
 });
 
-test("config defaults to the fixed Cloudflare URL when NODE_ENV is absent", () => {
-  const env = { ...process.env, PUBLIC_URL: "https://different.test" };
+test("development config does not invent a URL when NODE_ENV is absent", () => {
+  const env = { ...process.env, PUBLIC_URL: "https://current-tunnel.trycloudflare.com" };
   delete env.NODE_ENV;
-  assert.equal(
-    loadPublicUrl(env),
-    "https://rarely-minutes-luxury-rosa.trycloudflare.com",
-  );
+  assert.equal(loadPublicUrl(env), "https://current-tunnel.trycloudflare.com");
+});
+
+test("development config leaves PUBLIC_URL unset when no tunnel URL is configured", () => {
+  assert.equal(loadPublicUrl({ NODE_ENV: "development", PUBLIC_URL: "" }), "");
 });
 
 test("production config uses PUBLIC_URL from the environment", () => {
@@ -76,5 +77,36 @@ test("other environment modes fall back to PUBLIC_URL", () => {
   assert.equal(
     loadPublicUrl({ NODE_ENV: "test", PUBLIC_URL: "https://fallback.test" }),
     "https://fallback.test",
+  );
+});
+
+test("config defaults a blank PORT from .env.example to 3002", () => {
+  const output = execFileSync(
+    process.execPath,
+    ["--input-type=module", "-e", 'import { config } from "./src/config.mjs"; console.log(config.PORT)'],
+    {
+      env: { ...process.env, NODE_ENV: "development", PORT: "" },
+      encoding: "utf8",
+    },
+  );
+
+  assert.equal(output.trim(), "3002");
+});
+
+test("validateConfig reports missing variable names without exposing values", () => {
+  assert.throws(
+    () =>
+      validateConfig({
+        ...config,
+        PUBLIC_URL: "",
+        TELEGRAM_BOT_TOKEN: "private-token-value",
+        TELEGRAM_WEBHOOK_SECRET: "",
+      }),
+    (error) => {
+      assert.match(error.message, /PUBLIC_URL/);
+      assert.match(error.message, /TELEGRAM_WEBHOOK_SECRET/);
+      assert.doesNotMatch(error.message, /private-token-value/);
+      return true;
+    },
   );
 });

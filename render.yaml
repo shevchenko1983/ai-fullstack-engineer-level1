@@ -4,7 +4,15 @@ services:
     runtime: node
     plan: free
     buildCommand: npm ci --frozen-lockfile
+    buildFilter:
+      paths:
+        - index.mjs
+        - src/**
+        - package.json
+        - package-lock.json
+        - render.yaml
     startCommand: node index.mjs
+    healthCheckPath: /health
     envVars:
       - key: NODE_ENV
         value: production

@@ -1,0 +1,38 @@
+@startuml deployment-production
+left to right direction
+skinparam shadowing false
+skinparam componentStyle rectangle
+
+title Deployment · Production
+
+actor "Пользователь Telegram" as user
+node "Telegram platform" as telegram {
+  component "Telegram Bot API" as telegramApi
+}
+node "Render" as render {
+  node "Web Service · Node.js" as app {
+    component "Hono webhook server" as server
+    component "Use cases + presenter" as application
+    component "External API adapters" as adapters
+  }
+  artifact "Render environment variables\nTELEGRAM_BOT_TOKEN\nTELEGRAM_WEBHOOK_SECRET\nPUBLIC_URL\nPORT (platform-provided)" as env
+  component "Health check\nGET /health" as health
+}
+cloud "Frankfurter · Open-Meteo\nJokeAPI · Dog CEO" as externalApis
+
+user --> telegramApi : Commands
+telegramApi --> server : HTTPS POST /telegram/webhook\nPUBLIC_URL
+server --> telegramApi : setWebhook / sendMessage / sendPhoto
+server --> application : Route command; present result
+application --> adapters : Request external data
+adapters --> externalApis : HTTPS API requests
+env --> app : Inject configuration
+health --> server : GET /health
+
+note bottom of render
+Build: npm ci --frozen-lockfile
+Start: node index.mjs
+No database or persistent application state.
+Secret values are configured in Render, not shown here.
+end note
+@enduml

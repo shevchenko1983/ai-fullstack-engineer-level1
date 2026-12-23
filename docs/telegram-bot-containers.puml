@@ -1,0 +1,29 @@
+@startuml telegram-bot-containers
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/v2.12.0/C4_Container.puml
+
+LAYOUT_LEFT_RIGHT()
+title C4 · Контейнеры Telegram-бота
+
+Person(user, "Пользователь Telegram")
+System_Ext(telegram, "Telegram Bot API", "Webhook и доставка сообщений/фото")
+System_Ext(render, "Render", "Production web service и health check")
+System_Ext(frankfurter, "Frankfurter", "Курсы валют")
+System_Ext(openMeteo, "Open-Meteo", "Геокодирование и прогноз")
+System_Ext(jokeApi, "JokeAPI", "Шутки с safe-mode")
+System_Ext(dogCeo, "Dog CEO API", "Случайные фото собак")
+
+System_Boundary(bot, "Telegram-бот") {
+  Container(webApp, "Webhook application", "Node.js · Hono", "Проверяет webhook secret, маршрутизирует команды, вызывает use case'ы и presenter, доставляет ответы через Telegram API")
+}
+
+Rel(user, telegram, "Отправляет команды", "Telegram")
+Rel(telegram, webApp, "POST /telegram/webhook", "HTTPS")
+Rel(render, webApp, "Health check: GET /health")
+Rel(webApp, telegram, "setWebhook, sendMessage, sendPhoto", "HTTPS")
+Rel(webApp, frankfurter, "Получает валютный курс", "HTTPS")
+Rel(webApp, openMeteo, "Ищет город и получает погоду", "HTTPS")
+Rel(webApp, jokeApi, "Получает безопасную шутку", "HTTPS")
+Rel(webApp, dogCeo, "Получает URL случайного фото", "HTTPS")
+
+SHOW_LEGEND()
+@enduml
