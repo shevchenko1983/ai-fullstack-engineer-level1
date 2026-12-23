@@ -1,7 +1,6 @@
 @startuml telegram-bot-components
 !include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/v2.12.0/C4_Component.puml
 
-' Стилизация в духе существующей схемы компонентов.
 skinparam backgroundColor #FFFFFF
 skinparam linetype ortho
 skinparam nodesep 42
@@ -13,12 +12,12 @@ UpdateElementStyle("Component", $bgColor="#FFFFFF", $fontColor="#17263C", $borde
 UpdateElementStyle("Container", $bgColor="#F8FAFC", $fontColor="#17263C", $borderColor="#60758D")
 AddRelTag("telegramTraffic", $lineColor="#2563EB", $textColor="#1D4ED8")
 
- title C4 · Компоненты Telegram-бота
+title C4 · Компоненты Telegram-бота
 
 Person(telegramUser, "Пользователь Telegram", "Отправляет команды боту")
 System_Ext(telegramBotApi, "Telegram Bot API", "Webhook · sendMessage · sendPhoto · setWebhook")
-System_Ext(cloudflareTunnel, "Cloudflare Quick Tunnel", "Только development: фиксированный HTTPS URL\nhttps://rarely-minutes-luxury-rosa.trycloudflare.com → localhost:3002")
-System_Ext(render, "Render", "Production: публичный HTTPS ingress; URL задан в environment как PUBLIC_URL")
+System_Ext(cloudflareTunnel, "Cloudflare Quick Tunnel", "Только development: HTTPS-туннель к локальному порту")
+System_Ext(render, "Render", "Production: публичный HTTPS ingress; URL из PUBLIC_URL")
 System_Ext(frankfurter, "Frankfurter", "Курсы валют")
 System_Ext(openMeteoGeocoding, "Open-Meteo Geocoding API", "Поиск города по названию")
 System_Ext(openMeteoForecast, "Open-Meteo Forecast API", "Текущая погода по координатам")
@@ -27,75 +26,66 @@ System_Ext(dogCeo, "Dog CEO API", "Случайный URL изображения
 
 Container_Boundary(bot, "Telegram bot application · Hono / Node.js") {
   Boundary(presentationLayer, "PRESENTATION · HTTP + ROUTING", "Layer") {
-    Component(router, "telegramMessageRouter", "Hono", "GET /health · POST /telegram/webhook\nПроверяет secret token и маршрутизирует команды")
+    Component(router, "telegramMessageRouter", "Hono", "GET /health · POST /telegram/webhook; проверяет secret token, маршрутизирует команды, организует отправку ответа")
+    Component(presenter, "telegramResponsePresenter", "Presenter", "Преобразует структурированные результаты use case в Telegram-текст или фото payload")
   }
 
   Boundary(entryLayer, "ENTRY POINT + CONFIG", "Layer") {
-    Component(index, "index.mjs", "Node.js entry point", "Запускает serve(router.fetch) на порту 3002; после старта вызывает setWebhook")
-    Component(config, "config", "src/config.mjs", "development: фиксированный Cloudflare URL;\nproduction: PUBLIC_URL из Render environment")
+    Component(index, "index.mjs", "Node.js entry point", "Проверяет обязательную конфигурацию до запуска сервера; затем запускает serve и регистрирует webhook")
+    Component(config, "config", "src/config.mjs", "PORT, PUBLIC_URL, TELEGRAM_BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET; PUBLIC_URL задаётся окружением в development и production")
   }
 
   Boundary(applicationLayer, "APPLICATION · USE CASES", "Layer") {
-    Component(startUseCase, "startUseCase", "Application use case", "Приветствие и команды · /start")
-    Component(showCommandsUseCase, "showCommandsUseCase", "Application use case", "Список команд для неизвестной команды")
-    Component(convertCurrencyUseCase, "convertCurrencyUseCase", "Application use case", "Конвертация валют · /convert")
-    Component(getWeatherUseCase, "getWeatherUseCase", "Application use case", "Поиск города и текущая погода · /weather")
-    Component(getJokeUseCase, "getJokeUseCase", "Application use case", "Получение шутки · /joke")
-    Component(getDogUseCase, "getDogUseCase", "Application use case", "Фото собаки · /dog")
+    Component(startUseCase, "startUseCase", "Application use case", "Возвращает исход приветствия · /start")
+    Component(showCommandsUseCase, "showCommandsUseCase", "Application use case", "Возвращает исход списка команд для неизвестной команды или обычного текста")
+    Component(convertCurrencyUseCase, "convertCurrencyUseCase", "Application use case", "Проверяет аргументы и координирует конвертацию · /convert")
+    Component(getWeatherUseCase, "getWeatherUseCase", "Application use case", "Получает данные погоды · /weather")
+    Component(getJokeUseCase, "getJokeUseCase", "Application use case", "Проверяет категорию и получает шутку · /joke")
+    Component(getDogUseCase, "getDogUseCase", "Application use case", "Получает URL случайного фото · /dog")
   }
 
   Boundary(adaptersLayer, "ADAPTERS · EXTERNAL HTTP", "Layer") {
     Component(telegramApiClient, "telegramApiClient", "Telegram adapter", "Отправляет sendMessage / sendPhoto; регистрирует setWebhook")
     Component(frankfurterApiClient, "frankfurterApiClient", "HTTP adapter", "Запрашивает курс валют")
-    Component(weatherApiClient, "weatherApiClient", "HTTP adapter", "getCurrentWeather: геокодирование, затем прогноз")
+    Component(weatherApiClient, "weatherApiClient", "HTTP adapter", "Геокодирование, затем прогноз")
     Component(jokeApiClient, "jokeApiClient", "HTTP adapter", "Запрашивает шутку с safe-mode")
     Component(dogApiClient, "dogApiClient", "HTTP adapter", "Запрашивает случайный URL фото")
   }
 }
 
-' Telegram ingress: в development URL указывает на Quick Tunnel; в production — на PUBLIC_URL Render.
 Rel(telegramUser, telegramBotApi, "Отправляет команды", "Telegram", $tags="telegramTraffic")
 Rel(telegramBotApi, cloudflareTunnel, "Webhook: HTTPS (development)", "HTTPS", $tags="telegramTraffic")
-Rel(cloudflareTunnel, router, "Проксирует на localhost:3002\nPOST /telegram/webhook", "HTTPS", $tags="telegramTraffic")
+Rel(cloudflareTunnel, router, "Проксирует на локальный порт\nPOST /telegram/webhook", "HTTPS", $tags="telegramTraffic")
 Rel(telegramBotApi, render, "Webhook: HTTPS (production, PUBLIC_URL)", "HTTPS", $tags="telegramTraffic")
 Rel(render, router, "Передаёт POST /telegram/webhook", "HTTPS", $tags="telegramTraffic")
+Rel(render, router, "Проверяет GET /health")
 
-' Entry point assembles application wiring and startup configuration.
-Rel(index, config, "Читает PORT, PUBLIC_URL и webhook secret")
+Rel(index, config, "Читает и проверяет настройки до старта")
 Rel(index, router, "Передаёт telegramMessageRouter.fetch в serve")
-Rel(index, telegramApiClient, "После запуска вызывает setWebhook\nПередаёт исходный URL с path /telegram-webhook/{secret}")
-Rel(config, index, "Настройки запуска")
-Rel(config, router, "Webhook secret для проверки запроса")
+Rel(index, telegramApiClient, "После запуска вызывает setWebhook(PUBLIC_URL)")
+Rel(config, router, "Webhook secret для проверки запросов")
 
-' Hono routes and command dispatch.
 Rel(router, startUseCase, "Команда /start")
 Rel(router, convertCurrencyUseCase, "Команда /convert")
 Rel(router, getWeatherUseCase, "Команда /weather")
 Rel(router, getJokeUseCase, "Команда /joke")
 Rel(router, getDogUseCase, "Команда /dog")
-Rel(router, showCommandsUseCase, "Неизвестная команда")
-Rel(startUseCase, showCommandsUseCase, "Читает commandsText")
+Rel(router, showCommandsUseCase, "Неизвестная команда или обычный текст")
+Rel(router, presenter, "Передаёт результат use case для представления")
+Rel(presenter, router, "Возвращает Telegram payload")
+Rel(router, telegramApiClient, "Доставляет ответ; photo fallback при ошибке sendPhoto")
 
-' Application calls concrete adapters for replies and external data.
-Rel(startUseCase, telegramApiClient, "sendMessage")
-Rel(showCommandsUseCase, telegramApiClient, "sendMessage")
-Rel(convertCurrencyUseCase, telegramApiClient, "sendMessage")
-Rel(convertCurrencyUseCase, frankfurterApiClient, "getRate")
-Rel(getWeatherUseCase, telegramApiClient, "sendMessage")
+Rel(convertCurrencyUseCase, frankfurterApiClient, "getRate; если валюты различаются")
 Rel(getWeatherUseCase, weatherApiClient, "getCurrentWeather")
-Rel(getJokeUseCase, telegramApiClient, "sendMessage")
 Rel(getJokeUseCase, jokeApiClient, "getJoke")
-Rel(getDogUseCase, telegramApiClient, "sendMessage / sendPhoto")
 Rel(getDogUseCase, dogApiClient, "getRandomImageUrl")
 
-' Adapter calls to external APIs; Telegram API is used for replies and webhook registration.
-Rel(telegramApiClient, telegramBotApi, "sendMessage / sendPhoto / setWebhook\nWebhook URL path: /telegram/webhook; secret_token отдельно", "HTTPS", $tags="telegramTraffic")
+Rel(telegramApiClient, telegramBotApi, "sendMessage / sendPhoto / setWebhook\nsecret_token передаётся отдельно", "HTTPS", $tags="telegramTraffic")
 Rel(frankfurterApiClient, frankfurter, "GET курс валют", "HTTPS")
 Rel(weatherApiClient, openMeteoGeocoding, "GET поиск города", "HTTPS")
 Rel(weatherApiClient, openMeteoForecast, "GET текущий прогноз по координатам", "HTTPS")
 Rel(jokeApiClient, jokeApi, "GET шутка", "HTTPS")
 Rel(dogApiClient, dogCeo, "GET случайное фото", "HTTPS")
 
-' GET /health принадлежит presentation/router и не является use case.
 SHOW_LEGEND()
 @enduml

@@ -87,15 +87,18 @@ test("rejects webhook requests with an invalid secret", async (t) => {
   assert.equal(fetchCalled, false);
 });
 
-test("/start greets the user and lists the supported commands", async (t) => {
+test("/start greets the user and explains all supported capabilities", async (t) => {
   const sentMessages = captureTelegramMessages(t, () => telegramSuccess());
 
   const response = await postUpdate(makeUpdate("/start"));
 
   assert.equal(response.status, 200);
   assert.match(sentMessages[0].text, /Привет/);
-  assert.match(sentMessages[0].text, /\/convert/);
-  assert.match(sentMessages[0].text, /\/weather/);
+  assert.match(sentMessages[0].text, /шутить и присылать фото собак/);
+  assert.match(sentMessages[0].text, /\/convert 100 USD EUR/);
+  assert.match(sentMessages[0].text, /\/weather Минск/);
+  assert.match(sentMessages[0].text, /\/joke programming/);
+  assert.match(sentMessages[0].text, /\/dog/);
 });
 
 test("/convert converts the amount using the Frankfurter rate", async (t) => {
@@ -134,6 +137,45 @@ test("/convert tells the user when the currency API is unavailable", async (t) =
   assert.match(sentMessages[0].text, /временно недоступен/);
 });
 
+test("/convert sends its documented fallback when result delivery fails", async (t) => {
+  const telegramMessages = [];
+  let resultMessageRejected = false;
+  t.mock.method(globalThis, "fetch", async (url, options = {}) => {
+    const requestUrl = String(url);
+    if (requestUrl.includes("api.telegram.org")) {
+      const payload = JSON.parse(options.body);
+      telegramMessages.push(payload.text);
+      if (!resultMessageRejected) {
+        resultMessageRejected = true;
+        return Response.json({ ok: false, description: "message rejected" });
+      }
+      return telegramSuccess();
+    }
+    return Response.json({ amount: 1, base: "USD", rates: { EUR: 0.92 } });
+  });
+
+  const response = await postUpdate(makeUpdate("/convert 100 USD EUR"));
+
+  assert.equal(response.status, 200);
+  assert.equal(telegramMessages.length, 2);
+  assert.match(telegramMessages[0], /100\.00 USD/);
+  assert.equal(telegramMessages[1], "Сервис курсов валют временно недоступен. Попробуй позже.");
+});
+
+test("/convert returns HTTP 502 when both result and fallback delivery fail", async (t) => {
+  t.mock.method(console, "error", () => {});
+  t.mock.method(globalThis, "fetch", async (url) => {
+    if (String(url).includes("api.telegram.org")) {
+      return Response.json({ ok: false, description: "message rejected" });
+    }
+    return Response.json({ amount: 1, base: "USD", rates: { EUR: 0.92 } });
+  });
+
+  const response = await postUpdate(makeUpdate("/convert 100 USD EUR"));
+
+  assert.equal(response.status, 502);
+});
+
 test("/weather responds with the current weather for the requested city", async (t) => {
   const sentMessages = captureTelegramMessages(t, (url) => {
     if (url.includes("geocoding-api.open-meteo.com")) {
@@ -167,25 +209,31 @@ test("/weather tells the user when the weather API is unavailable", async (t) =>
   assert.match(sentMessages[0].text, /временно недоступен/);
 });
 
-test("shows the command list for unknown commands", async (t) => {
+test("shows the required default response and command list for unknown commands", async (t) => {
   const sentMessages = captureTelegramMessages(t, () => telegramSuccess());
 
   const response = await postUpdate(makeUpdate("/unknown"));
 
   assert.equal(response.status, 200);
-  assert.match(sentMessages[0].text, /Доступные команды/);
-  assert.doesNotMatch(sentMessages[0].text, /\/start/);
-  assert.match(
-    sentMessages[0].text,
-    /\/convert — конвертация валюты: <сумма> <код_валюты_1> <код_валюты_2>\. Пример: \/convert 100 USD EUR/,
-  );
-  assert.match(
-    sentMessages[0].text,
-    /\/weather — чтобы узнать погоду, укажи название города \(не более 100 символов\)\./,
-  );
+  assert.match(sentMessages[0].text, /^Рад буду помочь, выбери команду:/);
+  assert.match(sentMessages[0].text, /\/start/);
+  assert.match(sentMessages[0].text, /\/convert <сумма> <из валюты> <в валюту>/);
+  assert.match(sentMessages[0].text, /\/convert 100 USD EUR/);
+  assert.match(sentMessages[0].text, /\/weather <город>/);
+  assert.match(sentMessages[0].text, /\/weather Минск/);
   assert.match(sentMessages[0].text, /\/joke \[категория\]/);
-  assert.match(sentMessages[0].text, /английском/);
-  assert.match(sentMessages[0].text, /\/dog — случайное фото собаки/);
+  assert.match(sentMessages[0].text, /\/joke programming/);
+  assert.match(sentMessages[0].text, /\/dog - случайное фото собаки/);
+});
+
+test("shows the command list for ordinary text messages", async (t) => {
+  const sentMessages = captureTelegramMessages(t, () => telegramSuccess());
+
+  const response = await postUpdate(makeUpdate("привет"));
+
+  assert.equal(response.status, 200);
+  assert.match(sentMessages[0].text, /^Рад буду помочь, выбери команду:/);
+  assert.match(sentMessages[0].text, /\/dog/);
 });
 
 test("/convert gives a friendly reply when the network request fails", async (t) => {
@@ -287,27 +335,63 @@ test("/joke sends both parts of a category joke", async (t) => {
   );
 });
 
-test("/joke explains invalid categories without calling the joke API", async (t) => {
+test("/joke identifies an unknown category and shows the exact format hint", async (t) => {
   const sentMessages = captureTelegramMessages(t, () => {
     assert.fail("joke API must not be called for an invalid category");
   });
 
-  const response = await postUpdate(makeUpdate("/joke NotACategory"));
+  const response = await postUpdate(makeUpdate("/joke foo"));
 
   assert.equal(response.status, 200);
-  assert.match(sentMessages[0].text, /категория/i);
-  assert.match(sentMessages[0].text, /Programming/);
+  assert.equal(
+    sentMessages[0].text,
+    "❌ Не нашёл шуток в категории «foo».\nФормат: /joke или /joke <категория>\nНапример: /joke programming",
+  );
 });
 
-test("/joke handles an API error response", async (t) => {
+test("/joke rejects extra words after a category with the exact format hint", async (t) => {
   const sentMessages = captureTelegramMessages(t, () => {
-    return Response.json({ error: true, message: "No joke found" });
+    assert.fail("joke API must not be called when extra words follow a category");
   });
 
-  const response = await postUpdate(makeUpdate("/joke"));
+  const response = await postUpdate(makeUpdate("/joke programming please"));
 
   assert.equal(response.status, 200);
-  assert.match(sentMessages[0].text, /Не удалось получить шутку/);
+  assert.equal(
+    sentMessages[0].text,
+    "🤔 Не понял запрос.\nФормат: /joke или /joke <категория>\nНапример: /joke programming",
+  );
+});
+
+test("/joke treats JokeAPI category errors as an unavailable category", async (t) => {
+  const sentMessages = captureTelegramMessages(t, (url) => {
+    assert.match(url, /joke\/Programming/);
+    return Response.json({
+      error: true,
+      internalError: false,
+      message: "No joke found",
+    });
+  });
+
+  const response = await postUpdate(makeUpdate("/joke programming"));
+
+  assert.equal(response.status, 200);
+  assert.match(sentMessages[0].text, /❌ Не нашёл шуток в категории «programming»/);
+});
+
+test("/joke treats JokeAPI internal errors as service unavailable", async (t) => {
+  const sentMessages = captureTelegramMessages(t, () =>
+    Response.json({
+      error: true,
+      internalError: true,
+      message: "Internal service error",
+    }),
+  );
+
+  const response = await postUpdate(makeUpdate("/joke programming"));
+
+  assert.equal(response.status, 200);
+  assert.equal(sentMessages[0].text, "⚠️ Сервис шуток сейчас недоступен, попробуй позже.");
 });
 
 test("/joke handles a non-2xx API response", async (t) => {
@@ -316,7 +400,7 @@ test("/joke handles a non-2xx API response", async (t) => {
   const response = await postUpdate(makeUpdate("/joke"));
 
   assert.equal(response.status, 200);
-  assert.match(sentMessages[0].text, /Не удалось получить шутку/);
+  assert.equal(sentMessages[0].text, "⚠️ Сервис шуток сейчас недоступен, попробуй позже.");
 });
 
 test("/joke handles a network failure", async (t) => {
@@ -327,7 +411,7 @@ test("/joke handles a network failure", async (t) => {
   const response = await postUpdate(makeUpdate("/joke"));
 
   assert.equal(response.status, 200);
-  assert.match(sentMessages[0].text, /Не удалось получить шутку/);
+  assert.equal(sentMessages[0].text, "⚠️ Сервис шуток сейчас недоступен, попробуй позже.");
 });
 
 test("/dog sends the image through Telegram sendPhoto, not as a text link", async (t) => {
@@ -355,7 +439,7 @@ test("/dog explains an API error response", async (t) => {
 
   assert.equal(response.status, 200);
   assert.equal(calls[0].method, "sendMessage");
-  assert.match(calls[0].payload.text, /Не удалось получить фото собаки/);
+  assert.equal(calls[0].payload.text, "⚠️ Сервис с фото собак сейчас недоступен, попробуй позже.");
 });
 
 test("/dog explains a network failure", async (t) => {
@@ -367,17 +451,63 @@ test("/dog explains a network failure", async (t) => {
 
   assert.equal(response.status, 200);
   assert.equal(calls[0].method, "sendMessage");
-  assert.match(calls[0].payload.text, /Не удалось получить фото собаки/);
+  assert.equal(calls[0].payload.text, "⚠️ Сервис с фото собак сейчас недоступен, попробуй позже.");
 });
 
-test("/dog rejects unsupported arguments without calling Dog CEO", async (t) => {
-  const calls = captureTelegramCalls(t, () => {
-    assert.fail("Dog CEO must not be called with extra arguments");
+test("/dog sends a text fallback when Telegram rejects the photo", async (t) => {
+  const telegramCalls = [];
+  t.mock.method(globalThis, "fetch", async (url, options = {}) => {
+    const requestUrl = String(url);
+    if (requestUrl.includes("api.telegram.org")) {
+      const method = new URL(requestUrl).pathname.split("/").at(-1);
+      telegramCalls.push({ method, payload: JSON.parse(options.body) });
+      return method === "sendPhoto"
+        ? Response.json({ ok: false, description: "photo rejected" })
+        : telegramSuccess();
+    }
+    return Response.json({
+      message: "https://images.dog.ceo/sample.jpg",
+      status: "success",
+    });
   });
 
-  const response = await postUpdate(makeUpdate("/dog collie"));
+  const response = await postUpdate(makeUpdate("/dog"));
 
   assert.equal(response.status, 200);
-  assert.equal(calls[0].method, "sendMessage");
-  assert.match(calls[0].payload.text, /Использование: \/dog/);
+  assert.deepEqual(telegramCalls.map(({ method }) => method), ["sendPhoto", "sendMessage"]);
+  assert.equal(
+    telegramCalls[1].payload.text,
+    "⚠️ Не получилось отправить фото, попробуй ещё раз.",
+  );
+});
+
+test("/dog returns HTTP 502 when both photo and text delivery fail", async (t) => {
+  t.mock.method(console, "error", () => {});
+  t.mock.method(globalThis, "fetch", async (url) => {
+    if (String(url).includes("api.telegram.org")) {
+      return Response.json({ ok: false, description: "Telegram rejected the request" });
+    }
+    return Response.json({
+      message: "https://images.dog.ceo/sample.jpg",
+      status: "success",
+    });
+  });
+
+  const response = await postUpdate(makeUpdate("/dog"));
+
+  assert.equal(response.status, 502);
+});
+
+test("/dog ignores extra words and still sends a random photo", async (t) => {
+  const imageUrl = "https://images.dog.ceo/breeds/retriever/golden/n02099601_100.jpg";
+  const calls = captureTelegramCalls(t, (url) => {
+    assert.equal(url, "https://dog.ceo/api/breeds/image/random");
+    return Response.json({ message: imageUrl, status: "success" });
+  });
+
+  const response = await postUpdate(makeUpdate("/dog пожалуйста"));
+
+  assert.equal(response.status, 200);
+  assert.equal(calls[0].method, "sendPhoto");
+  assert.equal(calls[0].payload.photo, imageUrl);
 });

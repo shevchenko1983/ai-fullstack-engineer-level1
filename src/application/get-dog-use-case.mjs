@@ -1,22 +1,12 @@
 import { dogApiClient } from "../adapters/dog-api-client.mjs";
-import { telegramApiClient } from "../adapters/telegram-api-client.mjs";
 
 export const getDogUseCase = {
-  async execute(chatId, input = "") {
-    if (input.trim()) {
-      return telegramApiClient.sendMessage(chatId, "Использование: /dog");
-    }
-
-    let imageUrl;
+  async execute() {
     try {
-      imageUrl = await dogApiClient.getRandomImageUrl();
+      const photoUrl = await dogApiClient.getRandomImageUrl();
+      return { type: "dog.photo", photoUrl };
     } catch {
-      return telegramApiClient.sendMessage(
-        chatId,
-        "Не удалось получить фото собаки сейчас. Попробуй позже.",
-      );
+      return { type: "dog.service-unavailable" };
     }
-
-    return telegramApiClient.sendPhoto(chatId, imageUrl);
   },
 };

@@ -1,5 +1,4 @@
 import { jokeApiClient } from "../adapters/joke-api-client.mjs";
-import { telegramApiClient } from "../adapters/telegram-api-client.mjs";
 
 export const getJokeUseCase = {
   categories: [
@@ -12,18 +11,14 @@ export const getJokeUseCase = {
     "Christmas",
   ],
 
-  async execute(chatId, input = "") {
+  async execute(input = "") {
     const argumentsList = input.trim().split(/\s+/).filter(Boolean);
 
     if (argumentsList.length > 1) {
-      return telegramApiClient.sendMessage(
-        chatId,
-        `Использование: /joke [категория]\nКатегории: ${this.categories.join(", ")}. Шутки на английском.`,
-      );
+      return { type: "joke.invalid-arguments" };
     }
 
     const requestedCategory = argumentsList[0];
-
     const category = requestedCategory
       ? this.categories.find(
           (availableCategory) =>
@@ -32,20 +27,16 @@ export const getJokeUseCase = {
       : "Any";
 
     if (!category) {
-      return telegramApiClient.sendMessage(
-        chatId,
-        `Неизвестная категория. Доступные категории: ${this.categories.join(", ")}.`,
-      );
+      return { type: "joke.category-not-found", category: requestedCategory };
     }
 
     let joke;
     try {
       joke = await jokeApiClient.getJoke(category);
-    } catch {
-      return telegramApiClient.sendMessage(
-        chatId,
-        "Не удалось получить шутку сейчас. Попробуй позже.",
-      );
+    } catch (error) {
+      return error.message === "JOKE_API_REJECTED"
+        ? { type: "joke.category-not-found", category: requestedCategory ?? category }
+        : { type: "joke.service-unavailable" };
     }
 
     if (
@@ -53,7 +44,7 @@ export const getJokeUseCase = {
       typeof joke.joke === "string" &&
       joke.joke.trim()
     ) {
-      return telegramApiClient.sendMessage(chatId, joke.joke);
+      return { type: "joke.single", joke: joke.joke };
     }
 
     if (
@@ -63,15 +54,13 @@ export const getJokeUseCase = {
       typeof joke.delivery === "string" &&
       joke.delivery.trim()
     ) {
-      return telegramApiClient.sendMessage(
-        chatId,
-        `${joke.setup}\n\n${joke.delivery}`,
-      );
+      return {
+        type: "joke.twopart",
+        setup: joke.setup,
+        delivery: joke.delivery,
+      };
     }
 
-    return telegramApiClient.sendMessage(
-      chatId,
-      "Не удалось получить шутку сейчас. Попробуй позже.",
-    );
+    return { type: "joke.service-unavailable" };
   },
 };

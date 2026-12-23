@@ -13,7 +13,11 @@ export const jokeApiClient = {
     const result = await response.json();
 
     if (result.error) {
-      throw new Error("JOKE_API_REJECTED");
+      throw new Error(
+        result.internalError === false
+          ? "JOKE_API_REJECTED"
+          : "JOKE_API_UNAVAILABLE",
+      );
     }
 
     return result;

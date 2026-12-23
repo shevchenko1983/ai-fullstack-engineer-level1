@@ -1,0 +1,24 @@
+@startuml telegram-bot-context
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/v2.12.0/C4_Context.puml
+
+LAYOUT_LEFT_RIGHT()
+title C4 · Контекст Telegram-бота
+
+Person(user, "Пользователь Telegram", "Отправляет команды и получает ответы")
+System(bot, "Telegram-бот", "Обрабатывает команды, получает данные внешних сервисов и отвечает через Telegram")
+System_Ext(telegram, "Telegram Bot API", "Доставляет webhook updates; принимает sendMessage, sendPhoto и setWebhook")
+System_Ext(frankfurter, "Frankfurter", "Предоставляет курсы валют")
+System_Ext(openMeteo, "Open-Meteo", "Ищет города и предоставляет текущую погоду")
+System_Ext(jokeApi, "JokeAPI", "Предоставляет безопасные шутки")
+System_Ext(dogCeo, "Dog CEO API", "Предоставляет URL случайных фото собак")
+
+Rel(user, telegram, "Отправляет команды /start, /convert, /weather, /joke, /dog", "Telegram")
+Rel(telegram, bot, "Передаёт webhook update", "HTTPS")
+Rel(bot, telegram, "Отправляет текст/фото; регистрирует webhook", "HTTPS")
+Rel(bot, frankfurter, "Запрашивает курс валют", "HTTPS")
+Rel(bot, openMeteo, "Ищет город и запрашивает погоду", "HTTPS")
+Rel(bot, jokeApi, "Запрашивает шутку с safe-mode", "HTTPS")
+Rel(bot, dogCeo, "Запрашивает URL случайного фото", "HTTPS")
+
+SHOW_LEGEND()
+@enduml

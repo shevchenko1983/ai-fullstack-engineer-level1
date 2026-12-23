@@ -1,0 +1,38 @@
+@startuml deployment-local
+left to right direction
+skinparam shadowing false
+skinparam componentStyle rectangle
+
+title Deployment · Local development
+
+actor "Пользователь Telegram" as user
+actor "Локальная проверка здоровья" as healthMonitor
+node "Telegram platform" as telegram {
+  component "Telegram Bot API" as telegramApi
+}
+cloud "HTTPS tunnel\nCloudflare Quick Tunnel" as tunnel
+node "Developer workstation" as workstation {
+  node "Node.js process\nindex.mjs" as app {
+    component "Hono webhook server\nPORT (default 3002)" as server
+    component "Use cases + presenter" as application
+    component "External API adapters" as adapters
+    component "Configuration\nPORT, PUBLIC_URL, TELEGRAM_BOT_TOKEN,\nTELEGRAM_WEBHOOK_SECRET" as config
+  }
+}
+cloud "Frankfurter · Open-Meteo\nJokeAPI · Dog CEO" as externalApis
+
+user --> telegramApi : Commands
+telegramApi --> tunnel : HTTPS webhook
+ tunnel --> server : POST /telegram/webhook
+server --> telegramApi : setWebhook / sendMessage / sendPhoto
+server --> application : Route command; present result
+application --> adapters : Request external data
+adapters --> externalApis : HTTPS API requests
+config --> app : Read config; secret_token sent by app
+healthMonitor --> server : GET /health
+
+note bottom of app
+Startup validates required configuration before listening.
+No database or persistent application state.
+end note
+@enduml
