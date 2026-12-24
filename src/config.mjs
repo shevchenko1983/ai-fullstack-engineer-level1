@@ -1,11 +1,6 @@
-const nodeEnv = process.env.NODE_ENV ?? "development";
-const developmentPublicUrl =
-  "https://tested-clicking-foot-tone.trycloudflare.com";
-
 export const config = {
   PORT: process.env.PORT?.trim() || 3002,
-  PUBLIC_URL:
-    nodeEnv === "development" ? developmentPublicUrl : process.env.PUBLIC_URL,
+  PUBLIC_URL: process.env.PUBLIC_URL,
   TELEGRAM_BOT_TOKEN: process.env.TELEGRAM_BOT_TOKEN,
   TELEGRAM_WEBHOOK_SECRET: process.env.TELEGRAM_WEBHOOK_SECRET,
 };
